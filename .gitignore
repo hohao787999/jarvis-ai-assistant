@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+logs/
+temp/
+memory/*.db
+memory/*.db-*
+memory/*.sqlite*
+.pytest_cache/
+output/qa/
