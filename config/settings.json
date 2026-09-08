@@ -12,7 +12,7 @@
     },
     "voice": {
         "record_seconds": 5,
-        "voice_name": null,
+        "voice_name": "Microsoft An - Vietnamese (Vietnam)",
         "tts_timeout_seconds": 60
     }
 }

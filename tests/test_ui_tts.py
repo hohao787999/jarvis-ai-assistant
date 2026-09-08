@@ -7,6 +7,9 @@ from voice import text_to_speech as tts
 
 class TtsTests(unittest.TestCase):
     def setUp(self):
+        onecore = patch.object(tts, '_onecore_voices', return_value=[])
+        self.onecore = onecore.start()
+        self.addCleanup(onecore.stop)
         self.speaker = Mock()
         self.voice = Mock()
         self.voice.GetAttribute.return_value = '42A'
@@ -38,6 +41,23 @@ class TtsTests(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             tts.speak('Hello')
         self.speaker.Speak.assert_called_with('', 2)
+
+    def test_selects_an_from_onecore_when_absent_in_legacy_list(self):
+        self.voice.GetAttribute.return_value = '409'
+        an = Mock()
+        an.GetAttribute.return_value = '42A'
+        an.GetDescription.return_value = 'Microsoft An - Vietnamese (Vietnam)'
+        self.onecore.return_value = [an]
+        self.assertTrue(tts.speak('Xin chào', voice_name='Microsoft An - Vietnamese (Vietnam)')['success'])
+        self.assertIs(self.speaker.Voice, an)
+
+    def test_onecore_available_voice_is_listed(self):
+        an = Mock()
+        an.GetAttribute.return_value = '42A'
+        an.GetDescription.return_value = 'Microsoft An - Vietnamese (Vietnam)'
+        self.onecore.return_value = [an]
+        result = tts.available_voices()
+        self.assertIn({'name': 'Microsoft An - Vietnamese (Vietnam)', 'language': '42A'}, result['voices'])
 
 
 class UiTests(unittest.TestCase):

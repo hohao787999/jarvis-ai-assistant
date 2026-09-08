@@ -28,6 +28,9 @@ TOOL_REGISTRY = {
     "get_alias": entry("memory.memory_service", "get_alias", "Tra cứu alias.", {"alias": text()}, ("alias",)),
     "list_aliases": entry("memory.memory_service", "list_aliases", "Xem aliases."),
     "list_projects": entry("memory.memory_service", "list_projects", "Xem projects."),
+    "refresh_file_index": entry("memory.file_index", "refresh_file_index", "Cập nhật chỉ mục metadata trong các thư mục được phép; không đọc nội dung tài liệu."),
+    "read_document": entry("tools.document_tools", "read_document", "Đọc TXT/MD/PDF/DOCX được người dùng chọn bằng đường dẫn tuyệt đối; tối đa 10 MB.", {"path": text(), "max_chars": integer(100, 20000)}, ("path",)),
+    "summarize_document": entry("tools.document_tools", "summarize_document", "Tóm tắt tài liệu người dùng chọn bằng LLM local. Cần đường dẫn tuyệt đối; không đoán đường dẫn.", {"path": text()}, ("path",)),
 }
 for name, description, props, required in [
     ("save_alias", "Thêm hoặc sửa alias sau xác nhận.", {"alias": text(), "target_type": {"type": "string", "enum": ["application", "project"]}, "target_value": text()}, ("alias", "target_type", "target_value")),

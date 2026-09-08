@@ -1,5 +1,16 @@
 # Kết quả kiểm tra ngày 07 tháng 09 năm 2026
 
+## Cập nhật ngày 08 tháng 09 năm 2026
+
+- 58 kiểm thử tự động đạt sau tích hợp giọng An và M5.
+- Giọng An được cài từ Windows, phát thử bằng Jarvis thành công và người dùng xác nhận nghe được. Mic còn có tín hiệu rất nhỏ; chưa nghiệm thu STT.
+- M5 kiểm tra đọc TXT/MD, nội dung chính DOCX gồm bảng, PDF có lớp chữ; chặn ngoài phạm vi, file quá lớn, báo cắt nội dung và timeout. PDF không có chữ báo chưa hỗ trợ OCR.
+- Chỉ mục kiểm thử tính nguyên tử khi cập nhật lỗi, thay đổi thư mục cho phép, file bị xóa, file mới và việc chỉ lưu metadata.
+- Tóm tắt không có quyền gọi tool; output dạng tool call bị từ chối. Đã tóm tắt thành công tài liệu mẫu qua Ollama local thực tế.
+- Chữ ký mọi công cụ khớp schema. Dữ liệu thử nằm trong thư mục và database tạm; không tự quét tài liệu cá nhân.
+
+## Kết quả nền ngày 07 tháng 09
+
 - 36 kiểm thử tự động đạt: `python -X utf8 -B -m unittest discover -s tests -v`.
 - Nạp registry/schema thành công; mọi tên tham số và tham số bắt buộc khớp chữ ký hàm thực thi.
 - Phân tích cú pháp toàn bộ mã Python dự án thành công.

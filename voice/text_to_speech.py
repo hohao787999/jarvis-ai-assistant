@@ -1,9 +1,31 @@
 """Offline Windows SAPI TTS; no shell or external service."""
 import time
 
+def _onecore_voices():
+    """Read installed OneCore tokens without copying or changing Registry keys."""
+    import winreg
+    import comtypes.client
+    path = r"SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens"
+    voices = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
+            for index in range(winreg.QueryInfoKey(key)[0]):
+                name = winreg.EnumKey(key, index)
+                try:
+                    token = comtypes.client.CreateObject("SAPI.SpObjectToken")
+                    token.SetId("HKEY_LOCAL_MACHINE\\" + path + "\\" + name, "", False)
+                    voices.append(token)
+                except Exception:
+                    continue
+    except OSError:
+        pass
+    return voices
+
 def _voices(speaker):
     tokens = speaker.GetVoices()
-    return [tokens.Item(index) for index in range(tokens.Count)]
+    voices = [tokens.Item(index) for index in range(tokens.Count)]
+    voices.extend(_onecore_voices())
+    return voices
 
 def available_voices():
     try:

@@ -164,6 +164,20 @@ def format_tool_result(tool_name, result):
         )
 
     # =============================================
+    # DOCUMENTS AND INDEX
+    if tool_name == "refresh_file_index":
+        missing = tool_result.get("missing_directories", [])
+        message = f"Đã cập nhật chỉ mục {tool_result['indexed_files']} file. Chỉ lưu metadata."
+        if missing:
+            message += " Thư mục chưa tồn tại: " + ", ".join(missing)
+        return message
+
+    if tool_name in {"read_document", "summarize_document"}:
+        content = tool_result.get("summary", tool_result.get("text", ""))
+        if tool_result.get("truncated"):
+            content += "\n\nLưu ý: chỉ xử lý phần đầu tài liệu trong giới hạn dung lượng/ký tự/trang."
+        return content
+
     # RAM
     # =============================================
 
@@ -250,6 +264,8 @@ def format_tool_result(tool_name, result):
         )
 
         if not results:
+            if tool_result.get("source") == "index":
+                return "Không tìm thấy trong chỉ mục. Nếu file mới hoặc đổi tên, hãy cập nhật chỉ mục."
             return "Không tìm thấy file phù hợp."
 
         lines = [
