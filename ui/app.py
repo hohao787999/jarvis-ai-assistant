@@ -404,4 +404,3 @@ class JarvisApp:
 
     def run(self):
         self.root.mainloop()
-
