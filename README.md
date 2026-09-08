@@ -32,7 +32,21 @@ SQLite lưu ở `memory/memory.db`; khởi tạo bởi giao diện. Không commi
 
 Các kiểm thử tự động dùng SQLite tạm, công cụ và mic/loa giả lập. Các file `test_*.py` ở thư mục gốc là chẩn đoán thủ công cũ; chỉ chạy riêng khi chủ động thử vì chúng có thể mở ứng dụng, ghi âm hoặc sửa dữ liệu mẫu. Import chúng không tự chạy tác vụ.
 
-Giọng An đã phát thử thành công và được người dùng xác nhận nghe được. Mic đã thu được tín hiệu nhưng rất nhỏ; chất lượng nhận dạng Whisper và luồng nói trọn vẹn còn cần nghiệm thu. Chưa có wake word, tray/UI hoặc cơ chế dừng khẩn cấp độc lập. Xem kế hoạch cập nhật trong `output` để theo dõi các mốc còn lại.
+Giọng An đã phát thử thành công và được người dùng xác nhận nghe được. Mic đã thu được tín hiệu nhưng rất nhỏ; chất lượng nhận dạng Whisper và luồng nói trọn vẹn còn cần nghiệm thu. Giao diện M6 và giới hạn nghiệm thu được mô tả bên dưới.
+
+## M6 giao diện desktop
+
+Nhấp đúp `Jarvis.vbs` trong thư mục dự án, hoặc chạy `.\.venv\Scripts\pythonw.exe desktop.py`. Cần Windows, môi trường Python đã cài requirements và Ollama cho chat. Mỗi lần chỉ chạy một cửa sổ desktop.
+
+- Ctrl+Alt+J: hiện cửa sổ và icon Jarvis nổi do dự án tự thiết kế. Có thể kéo icon, bấm để mở cửa sổ, bấm chuột phải để dừng.
+- Ctrl+Alt+K, Escape trong cửa sổ, hoặc Dừng ngay: ngắt tiến trình xử lý, phát giọng và bộ nghe. Không hoàn tác thao tác đã thực hiện. Ứng dụng được công cụ mở trước đó vẫn giữ nguyên.
+- Nhập văn bản rồi Gửi; tắt Đọc phản hồi nếu chỉ muốn chữ. Công cụ CONFIRM hiển thị tham số và nút Xác nhận thao tác/Hủy; dừng làm vô hiệu xác nhận cũ.
+- Nói với Jarvis: thu 5 giây khi trạng thái hiện Đang nghe bạn. Bỏ Cho phép mic sẽ dừng lượt giọng đang chạy và tắt bộ nghe.
+- Bật gọi Jarvis bằng giọng nói: nghe offline qua Windows System.Speech, nhận Jarvis/Hey Jarvis rồi mở một lượt nói. Chờ trạng thái Đang nghe bạn trước khi ra lệnh. Bộ nghe tạm dừng khi xử lý hoặc phát giọng để tránh tự kích hoạt. Mặc định tắt mỗi lần mở app.
+- Tự chạy cùng Windows: mặc định tắt; chỉ thay đổi mục JarvisPersonalAssistant trong HKCU Run khi bạn chọn. Khi bật, lần đăng nhập sau mở ẩn ở khay, wake word vẫn tắt.
+- Nút Ẩn/đóng cửa sổ đưa ứng dụng về khay; Thoát kết thúc ứng dụng. Nếu phím tắt bị ứng dụng khác giữ, dùng icon khay hoặc nút trên cửa sổ.
+
+Bộ nhận tên cần bộ nhận tiếng Anh Windows đã có trên máy này; câu lệnh tiếng Việt dùng Whisper và phản hồi dùng An. Chưa tải thêm mô hình wake word hoặc đăng ký dịch vụ. Mẫu Hey Jarvis tổng hợp nhận thành công; lượt mic thật tối đa 20 giây ngày 08/09 chưa nhận được tên gọi, đã tự tắt. Chưa coi gọi bằng giọng thật là đã nghiệm thu. Không lưu âm thanh của bộ nghe; tệp ghi câu lệnh nằm trong temp và được xóa sau lượt hoặc khi dừng bình thường qua giao diện.
 
 ## M5 tìm và đọc tài liệu
 

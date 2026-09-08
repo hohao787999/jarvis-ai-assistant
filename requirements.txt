@@ -20,3 +20,5 @@ comtypes
 soundfile
 faster-whisper
 pypdf==6.18.0
+pystray==0.19.5
+Pillow==12.3.0

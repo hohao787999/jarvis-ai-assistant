@@ -2,6 +2,19 @@
 
 ## Cập nhật ngày 08 tháng 09 năm 2026
 
+### M6 desktop
+
+- 66 kiểm thử tự động đạt; pip check không có xung đột thư viện.
+- Lượt chat văn bản qua Controller → worker → Ollama thật trả lời “Chào bạn!”, success true, tiến trình thoát 0; không dùng mic hoặc loa.
+- Đã mở UI thực, kiểm tra khay, hiện cửa sổ và dừng qua WM_HOTKEY gửi riêng tới luồng phím tắt của ứng dụng; không giả lập bàn phím vào ứng dụng khác. Không có lỗi callback Tk.
+- Có kiểm thử từ chối xác nhận cũ, bỏ kết quả cũ, không bật mic từ callback wake sau Dừng, cleanup ghi âm, cấu hình startup không tự ghi Registry và callback quyền trong worker.
+- Kiểm tra thêm tiến trình thật đang chờ 30 giây bằng dữ liệu giả lập: Dừng kết thúc trong 0,006 giây, tệp ghi âm giả được xóa và xác nhận cũ bị từ chối. Con số này là một lượt đo, không phải cam kết độ trễ mọi tình huống.
+- Bộ nhận Windows System.Speech nhận Hey Jarvis từ tệp TTS David tổng hợp. Mic thật được phép thử tối đa 20 giây, kết quả chưa nhận Jarvis và mic đã tắt. Chưa nghiệm thu chất lượng wake word/Whisper trên giọng thật.
+- Startup thực tế vẫn tắt; chưa thử đăng nhập lại Windows. Kiểm tra phím tắt bằng thông điệp nội bộ không thay thế hoàn toàn thao tác bàn phím thật của người dùng.
+- Icon PNG/ICO tự vẽ từ mã ở ui/assets.py. UI chạy công việc ở tiến trình riêng; Dừng không đóng ứng dụng người dùng đã mở qua công cụ.
+
+### M5 và giọng An
+
 - 58 kiểm thử tự động đạt sau tích hợp giọng An và M5.
 - Giọng An được cài từ Windows, phát thử bằng Jarvis thành công và người dùng xác nhận nghe được. Mic còn có tín hiệu rất nhỏ; chưa nghiệm thu STT.
 - M5 kiểm tra đọc TXT/MD, nội dung chính DOCX gồm bảng, PDF có lớp chữ; chặn ngoài phạm vi, file quá lớn, báo cắt nội dung và timeout. PDF không có chữ báo chưa hỗ trợ OCR.
