@@ -6,6 +6,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch, MagicMock
 
+from paths import ROOT_DIR
 from ui.web_app import JarvisWebAPI, THEME_DISPLAY_NAMES
 
 
@@ -15,9 +16,10 @@ class TestJarvisWebUI(unittest.TestCase):
         self.api.tts_enabled = False  # Tắt TTS để test chạy nhanh
 
     def test_web_assets_exist_and_valid(self):
-        html_path = Path("D:/AI_Assistant/ui/web/index.html")
-        css_path = Path("D:/AI_Assistant/ui/web/style.css")
-        js_path = Path("D:/AI_Assistant/ui/web/app.js")
+        web_dir = ROOT_DIR / "ui" / "web"
+        html_path = web_dir / "index.html"
+        css_path = web_dir / "style.css"
+        js_path = web_dir / "app.js"
 
         self.assertTrue(html_path.exists(), "index.html missing")
         self.assertTrue(css_path.exists(), "style.css missing")

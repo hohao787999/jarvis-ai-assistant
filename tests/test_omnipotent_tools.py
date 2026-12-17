@@ -192,28 +192,34 @@ class TestFileTools(unittest.TestCase):
         mock_popen.assert_called_once()
 
     def test_get_recent_downloads(self):
-        res = get_recent_downloads(count=3)
-        self.assertTrue(res["success"])
-        self.assertIn("files", res)
-        self.assertIn("message", res)
+        # Dùng thư mục Downloads tạm để test không phụ thuộc dữ liệu máy chạy CI
+        mock_downloads = Path(self.temp_dir) / "Downloads"
+        mock_downloads.mkdir(exist_ok=True)
+        (mock_downloads / "recent_sample.pdf").write_text("sample download", encoding="utf-8")
 
-        # Kiểm tra lọc file tải về theo ngày cụ thể (ví dụ 20/10)
-        from datetime import datetime
-        f_oct20 = Path(self.temp_dir) / "tai_lieu_20_10.pdf"
-        f_oct20.write_text("oct 20 data", encoding="utf-8")
-        oct20_ts = datetime(2026, 10, 20, 14, 30, 0).timestamp()
-        os.utime(f_oct20, (oct20_ts, oct20_ts))
+        with patch("tools.file_tools.Path.home", return_value=Path(self.temp_dir)):
+            res = get_recent_downloads(count=3)
+            self.assertTrue(res["success"])
+            self.assertIn("files", res)
+            self.assertIn("message", res)
 
-        res_date = get_recent_downloads(count=10, date_query="20/10/2026", downloads_dir=self.temp_dir)
-        self.assertTrue(res_date["success"])
-        self.assertEqual(res_date["count"], 1)
-        self.assertEqual(res_date["files"][0]["name"], "tai_lieu_20_10.pdf")
-        self.assertIn("20/10/2026", res_date["message"])
+            # Kiểm tra lọc file tải về theo ngày cụ thể (ví dụ 20/10)
+            from datetime import datetime
+            f_oct20 = Path(self.temp_dir) / "tai_lieu_20_10.pdf"
+            f_oct20.write_text("oct 20 data", encoding="utf-8")
+            oct20_ts = datetime(2026, 10, 20, 14, 30, 0).timestamp()
+            os.utime(f_oct20, (oct20_ts, oct20_ts))
 
-        # Fast query check
-        fast_msg = resolve_file_fast_query("file gần nhất được tải xuống")
-        self.assertIsNotNone(fast_msg)
-        self.assertIn("Tệp gần nhất", fast_msg)
+            res_date = get_recent_downloads(count=10, date_query="20/10/2026", downloads_dir=self.temp_dir)
+            self.assertTrue(res_date["success"])
+            self.assertEqual(res_date["count"], 1)
+            self.assertEqual(res_date["files"][0]["name"], "tai_lieu_20_10.pdf")
+            self.assertIn("20/10/2026", res_date["message"])
+
+            # Fast query check
+            fast_msg = resolve_file_fast_query("file gần nhất được tải xuống")
+            self.assertIsNotNone(fast_msg)
+            self.assertIn("Tệp gần nhất", fast_msg)
 
 
 class TestReminderTools(unittest.TestCase):
