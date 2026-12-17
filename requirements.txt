@@ -1,30 +1,26 @@
-annotated-types==0.8.0
-anyio==4.15.1
-certifi==2026.7.22
-cffi==2.1.1
-h11==0.16.0
-httpcore==1.0.9
-httpx==0.28.1
-idna==3.19
-numpy==2.5.2
-ollama==0.6.2
-psutil==7.2.2
-pycparser==3.0
-pydantic==2.13.5
-pydantic_core==2.46.5
-sounddevice==0.5.6
-typing-inspection==0.4.4
-typing_extensions==4.16.0
+# Core LLM & API
+google-genai
+ollama
+python-dotenv
+pydantic
+httpx
+
+# Desktop UI & System Integration (Windows)
+pywebview
+pystray
+Pillow
+psutil
+mss
 pycaw
 comtypes
+
+# Voice Pipeline (STT / TTS / VAD)
+numpy
+sounddevice
 soundfile
 faster-whisper
-pypdf==6.18.0
-pystray==0.19.5
-Pillow==12.3.0
-playwright==1.62.0
-mss==10.2.0
-google-genai
-python-dotenv
-pywebview==6.2.1
-edge-tts==7.3.1
+edge-tts
+
+# Document & Browser Automation
+pypdf
+playwright

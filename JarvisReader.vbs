@@ -1,5 +1,8 @@
 Option Explicit
-Dim shell
+Dim shell, files, root, command
 Set shell = CreateObject("WScript.Shell")
-shell.CurrentDirectory = "D:\AI_Assistant"
-shell.Run """D:\AI_Assistant\.venv\Scripts\pythonw.exe"" ""D:\AI_Assistant\jarvis_reader.pyw""", 0, False
+Set files = CreateObject("Scripting.FileSystemObject")
+root = files.GetParentFolderName(WScript.ScriptFullName)
+shell.CurrentDirectory = root
+command = Chr(34) & root & "\.venv\Scripts\pythonw.exe" & Chr(34) & " " & Chr(34) & root & "\jarvis_reader.pyw" & Chr(34)
+shell.Run command, 0, False
