@@ -146,6 +146,29 @@ class VoiceTests(unittest.TestCase):
         pipeline.run_turn(confirm=confirm)
         self.assertIs(self.agent.call_args.kwargs['confirm'], confirm)
 
+    def test_wake_variants_supported(self):
+        from voice.wake_word import matches_wake
+        self.assertTrue(matches_wake('Jar vis', 0.6))
+        self.assertTrue(matches_wake('hey jarvis', 0.5))
+        self.assertFalse(matches_wake('other phrase', 0.9))
+
+    def test_microphone_auto_gain(self):
+        import numpy as np
+        from unittest.mock import patch
+        from voice.microphone import record_audio
+
+        # Giả lập tín hiệu mic nhỏ: biên độ 0.05
+        faint_audio = np.ones((16000, 1), dtype="float32") * 0.05
+        with patch("sounddevice.rec", return_value=faint_audio), \
+             patch("sounddevice.wait"), \
+             patch("soundfile.write") as mock_write:
+            res = record_audio(duration=1, output_path="dummy.wav")
+            self.assertTrue(res["success"])
+            self.assertGreater(res["gain_applied"], 1.0)
+            written_audio = mock_write.call_args.args[1]
+            self.assertGreater(np.max(written_audio), 0.05)
+            self.assertLessEqual(np.max(written_audio), 0.99)
+
 
 if __name__ == '__main__':
     unittest.main()

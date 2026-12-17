@@ -6,8 +6,9 @@ from pathlib import Path
 import sqlite3
 import time
 from security.file_access import allowed_roots, authorized_path, EXCLUDED_DIRECTORIES
+from paths import FILE_INDEX_PATH
 
-INDEX_PATH = Path(__file__).resolve().parent / 'file_index.db'
+INDEX_PATH = FILE_INDEX_PATH
 MAX_FILES = 100_000
 SCAN_TIMEOUT = 30
 

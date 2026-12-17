@@ -76,6 +76,58 @@ class DesktopTests(unittest.TestCase):
         speak.assert_not_called()
         self.assertEqual(events[-1]['kind'], 'response')
 
+    def test_desktop_routes_worker_flag_without_opening_ui(self):
+        import desktop
+        with patch('sys.argv', ['desktop.py', '--worker']), \
+             patch('ui.worker.main', return_value=42) as mock_worker:
+            result = desktop.main()
+            self.assertEqual(result, 42)
+            mock_worker.assert_called_once()
+
+    def test_desktop_routes_document_parser_flag_without_opening_ui(self):
+        import desktop
+        with patch('sys.argv', ['desktop.py', '--document-parser']), \
+             patch('tools.document_parser.main', return_value=17) as mock_parser:
+            result = desktop.main()
+            self.assertEqual(result, 17)
+            mock_parser.assert_called_once()
+
+    def test_worker_command_frozen_vs_dev(self):
+        from ui.controller import worker_command
+        import sys
+        with patch.object(sys, 'frozen', True, create=True), patch.object(sys, 'executable', r'C:\Programs\Jarvis\Jarvis.exe'):
+            cmd = worker_command()
+            self.assertEqual(cmd, [r'C:\Programs\Jarvis\Jarvis.exe', '--worker'])
+
+        with patch.object(sys, 'frozen', False, create=True):
+            cmd = worker_command()
+            self.assertIn('-m', cmd)
+            self.assertIn('ui.worker', cmd)
+
+    def test_wake_summon_triggers_bounce_and_speech(self):
+        app = Mock(closed=False)
+        app.wake_enabled.get.return_value = True
+        app.mic_enabled.get.return_value = True
+        app.speak_enabled.get.return_value = True
+        app.settings = {'voice': {'wake_reply': 'Có tôi'}}
+        app.root = Mock()
+        app.status = Mock()
+        app.detail = Mock()
+
+        with patch('voice.text_to_speech.speak') as mock_speak, \
+             patch('threading.Thread', side_effect=lambda target, **k: Mock(start=lambda: target())):
+            JarvisApp._handle_wake_summon(app)
+
+        app.bounce.assert_called_once()
+        app.set_state.assert_called_with('Speaking')
+        mock_speak.assert_called_once_with('Có tôi', voice_name=None, timeout=4)
+        app.root.after.assert_called_with(100, app._voice_after_wake)
+
+    def test_screen_event_triggers_inspect_screen_action(self):
+        app = Mock()
+        JarvisApp._handle_event(app, {'kind': 'screen'})
+        app.inspect_screen_action.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()

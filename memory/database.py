@@ -2,11 +2,13 @@ import sqlite3
 from pathlib import Path
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATABASE_PATH = BASE_DIR / "memory" / "memory.db"
+from paths import DATABASE_PATH, ROOT_DIR
+
+BASE_DIR = ROOT_DIR
 
 
 def get_connection():
+    Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(
         DATABASE_PATH
     )
@@ -86,6 +88,59 @@ def initialize_database():
             category TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    # ==============================
+    # PERSISTENT REMINDERS (PHASE 1)
+    # ==============================
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reminders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message TEXT NOT NULL,
+            trigger_at TEXT NOT NULL,
+            repeat_rule TEXT DEFAULT 'none',
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    # ==============================
+    # HYBRID RAG VECTORS (PHASE 3)
+    # ==============================
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS memory_vectors (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_type TEXT NOT NULL,
+            source_id TEXT NOT NULL,
+            title TEXT,
+            text_content TEXT NOT NULL,
+            embedding_json TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(source_type, source_id)
+        )
+        """
+    )
+
+    # ==============================
+    # PROACTIVE LOGS (PHASE 3)
+    # ==============================
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS proactive_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_key TEXT NOT NULL,
+            triggered_date TEXT NOT NULL,
+            details TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(event_key, triggered_date)
         )
         """
     )

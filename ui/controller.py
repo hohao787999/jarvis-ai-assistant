@@ -8,12 +8,21 @@ import uuid
 import tempfile
 import psutil
 
-ROOT = Path(__file__).resolve().parent.parent
+if getattr(sys, 'frozen', False):
+    ROOT = Path(sys.executable).resolve().parent
+else:
+    ROOT = Path(__file__).resolve().parent.parent
 
 
 def python_executable():
     # pythonw works without a console, but a worker uses explicit pipes.
     return str(Path(sys.executable).with_name('python.exe'))
+
+
+def worker_command():
+    if getattr(sys, 'frozen', False):
+        return [sys.executable, '--worker']
+    return [python_executable(), '-X', 'utf8', '-B', '-m', 'ui.worker']
 
 
 class Controller:
@@ -41,7 +50,7 @@ class Controller:
             self.temporary[request_id] = folder
             request['audio_directory'] = folder.name
         try:
-            process = subprocess.Popen([python_executable(), '-X', 'utf8', '-B', '-m', 'ui.worker'],
+            process = subprocess.Popen(worker_command(),
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                        text=True, encoding='utf-8', cwd=ROOT, shell=False,
                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -107,9 +116,12 @@ class Controller:
                 parent = psutil.Process(process.pid)
                 parent.suspend()  # prevent a helper being spawned during cancellation
                 for child in parent.children(recursive=True):
-                    command = child.cmdline()
-                    if 'tools.document_parser' in command or str(ROOT / 'voice/wake_listener.ps1') in command:
-                        helpers.append(child)
+                    try:
+                        cmd = ' '.join(child.cmdline())
+                        if 'tools.document_parser' in cmd or '--document-parser' in cmd or 'wake_listener.ps1' in cmd:
+                            helpers.append(child)
+                    except (psutil.Error, OSError):
+                        pass
             except psutil.Error:
                 pass
             try:

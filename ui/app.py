@@ -4,15 +4,17 @@ from ctypes import wintypes
 import math
 from pathlib import Path
 import queue
+import threading
 import tkinter as tk
-from tkinter import scrolledtext
+from tkinter import messagebox, scrolledtext
 from PIL import ImageTk
 from brain.llm import load_settings
 from logger import configure_logging
 from ui.assets import draw_icon, ASSET_DIR
 from ui.controller import Controller
+from ui.browser_session import BrowserService
 from ui.hotkeys import Hotkeys
-from ui import startup
+from ui import startup, updater
 
 BG = '#0b1420'
 PANEL = '#132233'
@@ -36,6 +38,7 @@ class JarvisApp:
         self.settings = load_settings()
         self.events = queue.Queue()
         self.controller = Controller(self.events.put)
+        self.browser_service = BrowserService()
         self.wake = Controller(self.events.put, source='wake')
         self.current_id = None
         self.current_kind = None
@@ -45,6 +48,7 @@ class JarvisApp:
         self.phase = 0
         self.tray = None
         self.hotkeys = None
+        self.reader = None
         self.integrations = integrations
         self.root = tk.Tk()
         self.root.title('Jarvis · Quản gia cá nhân')
@@ -65,7 +69,7 @@ class JarvisApp:
         self.speak_enabled = tk.BooleanVar(value=True)
         self.startup_enabled = tk.BooleanVar(value=startup.is_enabled())
         self.status = tk.StringVar(value='Sẵn sàng')
-        self.detail = tk.StringVar(value='Ctrl+Alt+J để gọi • Ctrl+Alt+K để dừng')
+        self.detail = tk.StringVar(value='Ctrl+Alt+J để gọi • Ctrl+Alt+R đọc chữ bôi đen • Ctrl+Alt+S xem màn hình • Ctrl+Alt+K dừng')
         self._build_panel()
         self._build_orb()
         if integrations:
@@ -78,6 +82,7 @@ class JarvisApp:
             self.summon()
         self.root.after(60, self._poll)
         self.root.after(70, self._animate)
+        self.root.after(1500, self._check_update_badge)
 
     def _button(self, parent, text, command, *, primary=False):
         return tk.Button(parent, text=text, command=command, bg=ACCENT if primary else '#213448',
@@ -100,6 +105,8 @@ class JarvisApp:
         self.status_label = tk.Label(heading, textvariable=self.status, bg=BG, fg=ACCENT, font=('Segoe UI', 10))
         self.status_label.pack(anchor='w')
         self._button(header, 'Ẩn', self.hide).pack(side='right')
+        self.update_btn = self._button(header, '🔄 Cập nhật', self.check_and_apply_update)
+        self.update_btn.pack(side='right', padx=(0, 8))
         tk.Label(self.root, textvariable=self.detail, bg=BG, fg=MUTED, font=('Segoe UI', 9), wraplength=445).pack(fill='x', padx=22, pady=(0,12))
         self.controls = tk.Frame(self.root, bg=BG)
         self.controls.pack(side='bottom', fill='x')
@@ -130,6 +137,8 @@ class JarvisApp:
         actions.pack(fill='x', padx=22, pady=6)
         self.voice_button = self._button(actions, 'Nói với Jarvis', self.start_voice)
         self.voice_button.pack(side='left')
+        self.screen_button = self._button(actions, '📸 Xem màn hình', self.inspect_screen_action)
+        self.screen_button.pack(side='left', padx=(8,0))
         self.stop_button = self._button(actions, 'Dừng ngay', self.stop_all)
         self.stop_button.configure(fg='#ffc3c3')
         self.stop_button.pack(side='right')
@@ -179,6 +188,7 @@ class JarvisApp:
             import pystray
             self.tray = pystray.Icon('Jarvis', draw_icon(64), 'Jarvis · Ctrl+Alt+J', pystray.Menu(
                 pystray.MenuItem('Gọi Jarvis', lambda icon,item: self.events.put({'kind':'summon'}), default=True),
+                pystray.MenuItem('Đọc chữ bôi đen (Ctrl+Alt+R)', lambda icon,item: self.events.put({'kind':'read_selection'})),
                 pystray.MenuItem('Dừng ngay', lambda icon,item: self.events.put({'kind':'stop'})),
                 pystray.MenuItem('Thoát', lambda icon,item: self.events.put({'kind':'quit'}))))
             self.tray.run_detached()
@@ -186,12 +196,80 @@ class JarvisApp:
             self.tray = None
             self.add_message('Hệ thống', f'Không tạo được icon khay: {exc}. Cửa sổ sẽ được giữ mở.')
 
-    def summon(self):
+    def summon(self, bounce=False):
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()
         self.entry.focus_set()
         self.orb.deiconify()
+        if bounce:
+            self.bounce()
+
+    def bounce(self):
+        """Hiệu ứng cửa sổ và quả cầu tưng lên nhẹ khi gọi Jarvis."""
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.attributes('-topmost', True)
+            self.root.after(350, lambda: self.root.attributes('-topmost', False) if not self.closed else None)
+            self.root.update_idletasks()
+            w = self.root.winfo_width()
+            h = self.root.winfo_height()
+            x = self.root.winfo_x()
+            base_y = self.root.winfo_y()
+            # Nhịp nảy: bật lên ~26px rồi hồi về vị trí ban đầu
+            offsets = [-16, -26, -22, -14, -5, 3, 0]
+
+            def _step(i=0):
+                if i < len(offsets) and not self.closed:
+                    dy = offsets[i]
+                    self.root.geometry(f'{w}x{h}+{x}+{base_y + dy}')
+                    self.root.after(22, _step, i + 1)
+                elif not self.closed:
+                    self.root.geometry(f'{w}x{h}+{x}+{base_y}')
+
+            self.root.after(5, _step)
+        except Exception:
+            pass
+
+        try:
+            if hasattr(self, 'orb') and self.orb and self.orb.winfo_viewable():
+                orb_x = self.orb.winfo_x()
+                orb_base_y = self.orb.winfo_y()
+                orb_offsets = [-14, -22, -18, -10, 2, 0]
+
+                def _orb_step(i=0):
+                    if i < len(orb_offsets) and not self.closed:
+                        dy = orb_offsets[i]
+                        self.orb.geometry(f'+{orb_x}+{orb_base_y + dy}')
+                        self.orb.after(22, _orb_step, i + 1)
+                    elif not self.closed:
+                        self.orb.geometry(f'+{orb_x}+{orb_base_y}')
+
+                self.root.after(5, _orb_step)
+        except Exception:
+            pass
+
+    def _handle_wake_summon(self):
+        """Tưng cửa sổ lên và phản hồi giọng nói 'Có tôi' trước khi lắng nghe."""
+        self.bounce()
+        self.set_state('Speaking')
+        self.status.set('Có tôi!')
+        self.detail.set('Jarvis: “Có tôi!”')
+
+        def _speak_and_listen():
+            reply_text = self.settings.get('voice', {}).get('wake_reply', 'Có tôi')
+            if self.speak_enabled.get():
+                try:
+                    from voice.text_to_speech import speak
+                    voice_settings = self.settings.get('voice', {})
+                    speak(reply_text, voice_name=voice_settings.get('voice_name'), timeout=4)
+                except Exception:
+                    pass
+            if not self.closed:
+                self.root.after(100, self._voice_after_wake)
+
+        threading.Thread(target=_speak_and_listen, daemon=True).start()
 
     def hide(self):
         if self.tray:
@@ -223,6 +301,7 @@ class JarvisApp:
         self.confirm_frame.pack_forget()
         settings = {**self.settings.get('voice', {}), 'speak_responses': self.speak_enabled.get()}
         try:
+            self.browser_service.start()
             self.controller.start(kind, text, settings)
             self.current_id = self.controller.request_id
             self.current_kind = kind
@@ -230,6 +309,8 @@ class JarvisApp:
             self.orb.deiconify()
             self.send_button.configure(state='disabled')
             self.voice_button.configure(state='disabled')
+            if hasattr(self, 'screen_button'):
+                self.screen_button.configure(state='disabled')
         except Exception as exc:
             self.set_state('Error')
             self.add_message('Hệ thống', str(exc))
@@ -251,6 +332,67 @@ class JarvisApp:
         self.detail.set('Hãy nói khi trạng thái chuyển sang “Đang nghe bạn”.')
         self._start('voice')
 
+    def _check_update_badge(self):
+        try:
+            info = updater.check_update()
+            if info.get('has_update') and hasattr(self, 'update_btn'):
+                self.update_btn.configure(bg='#e6bc72', fg='#0b1420', text='⭐ Cập nhật mới')
+        except Exception:
+            pass
+
+    def check_and_apply_update(self):
+        try:
+            info = updater.check_update()
+        except Exception as exc:
+            messagebox.showerror('Cập nhật Jarvis', f'Lỗi khi kiểm tra bản cập nhật:\n{exc}')
+            return
+
+        if info.get('has_update'):
+            ans = messagebox.askyesno(
+                'Cập nhật Jarvis',
+                f"{info['message']}\n\nMở trình cài đặt bản cập nhật? Bạn sẽ xem tiến trình và kết quả cài đặt trong cửa sổ riêng."
+            )
+            if ans:
+                self.add_message('Hệ thống', 'Đang mở bộ cài đã xác minh. Hãy làm theo hướng dẫn trong cửa sổ cài đặt.')
+                try:
+                    updater.apply_silent_update(info['installer'])
+                except Exception as exc:
+                    messagebox.showerror('Lỗi cập nhật', f'Không thể kích hoạt bộ cài:\n{exc}')
+            return
+
+        if info.get('can_rebuild'):
+            ans = messagebox.askyesno(
+                'Cập nhật Jarvis',
+                f"{info['message']}\n\nPhát hiện mã nguồn dự án tại D:\\AI_Assistant.\nBạn có muốn biên dịch lại ứng dụng từ source và nâng cấp ngay không?\n(Quá trình build có thể mất 1-2 phút)"
+            )
+            if ans:
+                self.add_message('Hệ thống', '⚙️ Đang biên dịch ứng dụng từ mã nguồn D:\\AI_Assistant... Vui lòng đợi trong giây lát.')
+                self.set_state('Executing')
+                self.status.set('Đang biên dịch...')
+                self.update_btn.configure(state='disabled')
+
+                def _rebuild_worker():
+                    try:
+                        updater.rebuild_from_source(
+                            status_cb=lambda msg: self.events.put({'kind': 'notice', 'text': msg})
+                        )
+                    except Exception as exc:
+                        self.events.put({'kind': 'notice', 'text': f'Biên dịch thất bại: {exc}'})
+                    finally:
+                        self.events.put({'kind': 'update_finished'})
+
+                threading.Thread(target=_rebuild_worker, daemon=True).start()
+            return
+
+        messagebox.showinfo('Cập nhật Jarvis', f"{info['message']}\nHiện không có bản cập nhật mới nào.")
+
+    def inspect_screen_action(self):
+        if self.controller.busy:
+            return
+        self.summon()
+        self.add_message('Bạn', '📸 [Xem và giải thích màn hình hiện tại]')
+        self._start('text', 'Hãy xem màn hình hiện tại, nhận diện ứng dụng đang mở, phát hiện các thông báo lỗi nếu có và giải thích cách xử lý.')
+
     def answer_confirmation(self, accepted):
         request_id = self.pending_confirmation
         self.pending_confirmation = None
@@ -259,16 +401,88 @@ class JarvisApp:
             self.controller.confirm(request_id, accepted)
 
     def stop_all(self):
+        if self.reader and self.reader.is_speaking:
+            self.reader.stop()
         self.wake_enabled.set(False)
         self.wake.stop()
         self.controller.stop()
+        self.browser_service.stop()
         self.current_id = None
         self.pending_confirmation = None
         self.confirm_frame.pack_forget()
         self.set_state('Stopped')
-        self.detail.set('Đã ngắt nghe và xử lý. Thao tác đã hoàn thành không bị hoàn tác.')
+        self.detail.set('Đã ngắt nghe, đọc, xử lý và phiên Edge Jarvis. Thao tác đã xong không bị hoàn tác.')
         self.send_button.configure(state='normal')
         self.voice_button.configure(state='normal')
+        if hasattr(self, 'screen_button'):
+            self.screen_button.configure(state='normal')
+
+    def read_selected_text_action(self):
+        if self.reader and self.reader.is_speaking:
+            self.reader.stop()
+            self.set_state('Idle')
+            self.detail.set('Đã dừng đọc văn bản.')
+            return
+
+        def _capture_and_speak():
+            import winsound
+            try:
+                winsound.MessageBeep(winsound.MB_OK)
+            except Exception:
+                pass
+            from voice.screen_reader import get_selected_text, JarvisTextReader
+
+            if self.reader is None:
+                voice_cfg = self.settings.get('voice', {})
+                self.reader = JarvisTextReader(
+                    voice_name=voice_cfg.get('voice_name'),
+                    rate=voice_cfg.get('tts_rate', 0),
+                    volume=voice_cfg.get('tts_volume', 100)
+                )
+
+            text = get_selected_text()
+            if not text:
+                self.events.put({
+                    'kind': 'reader_status',
+                    'state': 'Speaking',
+                    'text': 'Chưa có chữ nào được bôi đen. Hãy quét chọn chữ rồi nhấn lại phím tắt.'
+                })
+                self.reader.read_text('')
+                return
+
+            preview = (text[:65] + '...') if len(text) > 65 else text
+            self.events.put({
+                'kind': 'reader_status',
+                'state': 'Speaking',
+                'text': f'Đang đọc: “{preview}”'
+            })
+
+            self.reader.on_finish = lambda: self.events.put({
+                'kind': 'reader_status',
+                'state': 'Idle',
+                'text': 'Đã đọc xong văn bản được chọn.'
+            })
+            self.reader.on_stop = lambda: self.events.put({
+                'kind': 'reader_status',
+                'state': 'Idle',
+                'text': 'Đã dừng đọc.'
+            })
+            self.reader.read_text(text)
+
+        threading.Thread(target=_capture_and_speak, daemon=True, name='jarvis-read-selection').start()
+
+    def translate_selected_text_action(self):
+        """Chỉ mở cửa sổ dịch thuật sang Tiếng Việt, TUYỆT ĐỐI KHÔNG PHÁT ÂM THANH."""
+        if self.reader and self.reader.is_speaking:
+            self.reader.stop()
+
+        def _capture_and_translate():
+            from voice.screen_reader import get_selected_text
+            from voice.translator import show_translation_popup
+            text = get_selected_text()
+            show_translation_popup(text)
+
+        threading.Thread(target=_capture_and_translate, daemon=True, name='jarvis-translate-selection').start()
 
     def toggle_mic(self):
         if not self.mic_enabled.get():
@@ -312,14 +526,18 @@ class JarvisApp:
 
     def _handle_event(self, event):
         kind = event.get('kind')
+        if kind == 'update_finished':
+            if not self.controller.busy:
+                self.set_state('Idle')
+            self.update_btn.configure(state='normal')
+            return
         source = event.get('source')
         if source == 'wake':
             if event.get('request_id') != self.wake.request_id:
                 return
             if kind == 'wake':
                 self.wake.stop()
-                self.summon()
-                self.root.after(300, self._voice_after_wake)
+                self._handle_wake_summon()
             elif kind == 'state' and not self.controller.busy:
                 self.set_state('WakeListening')
             elif kind == 'error' or (kind=='finished' and self.wake_enabled.get()):
@@ -330,7 +548,23 @@ class JarvisApp:
         if source == 'task' and event.get('request_id') != self.current_id:
             return
         if kind == 'summon':
-            self.summon()
+            self.summon(bounce=True)
+        elif kind == 'screen':
+            self.inspect_screen_action()
+        elif kind == 'read_selection':
+            self.read_selected_text_action()
+        elif kind == 'translate_selection':
+            self.translate_selected_text_action()
+        elif kind == 'reader_status':
+            rst = event.get('state')
+            if rst == 'Speaking':
+                self.set_state('Speaking')
+                self.status.set('Đang đọc...')
+                self.detail.set(event.get('text', 'Đang đọc văn bản đã chọn...'))
+            elif rst == 'Idle':
+                if not self.controller.busy:
+                    self.set_state('Idle')
+                    self.detail.set(event.get('text', 'Ctrl+Alt+J để gọi • F9/Ctrl+Alt+R đọc • F10 dịch Tiếng Việt • Ctrl+Alt+K dừng'))
         elif kind == 'stop':
             self.stop_all()
         elif kind == 'quit':
@@ -359,6 +593,8 @@ class JarvisApp:
             self.confirm_frame.pack_forget()
             self.send_button.configure(state='normal')
             self.voice_button.configure(state='normal')
+            if hasattr(self, 'screen_button'):
+                self.screen_button.configure(state='normal')
             if event.get('exit_code') not in (None,0):
                 self.set_state('Error')
                 self.add_message('Hệ thống','Tiến trình xử lý đã dừng bất thường; bạn có thể thử lại.')
@@ -396,6 +632,7 @@ class JarvisApp:
         self.closed = True
         self.wake.stop()
         self.controller.stop()
+        self.browser_service.stop()
         if self.hotkeys:
             self.hotkeys.close()
         if self.tray:

@@ -164,3 +164,33 @@ if __name__ == "__main__":
 
     print("\nPROCESSES:")
     print(get_running_processes(10))
+
+
+def check_app_update():
+    """Kiểm tra bản cập nhật mới cho Jarvis."""
+    try:
+        from ui.updater import check_update
+        info = check_update()
+        installer_str = str(info["installer"]) if info.get("installer") else None
+        return {
+            "success": True,
+            "has_update": info["has_update"],
+            "installer": installer_str,
+            "message": info["message"],
+            "can_rebuild": info.get("can_rebuild", False)
+        }
+    except Exception as exc:
+        return {"success": False, "error": str(exc)}
+
+
+def apply_app_update():
+    """Thực hiện cập nhật Jarvis và khởi động lại sau khi được xác nhận."""
+    try:
+        from ui.updater import check_update, apply_silent_update
+        info = check_update()
+        if not info.get("installer"):
+            return {"success": False, "error": "Không tìm thấy bản cài đặt cập nhật."}
+        apply_silent_update(info["installer"])
+        return {"success": True, "message": "Đã mở bộ cài được xác minh. Hãy hoàn tất trong cửa sổ cài đặt."}
+    except Exception as exc:
+        return {"success": False, "error": str(exc)}

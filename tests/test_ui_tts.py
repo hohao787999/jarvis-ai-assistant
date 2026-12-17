@@ -59,6 +59,30 @@ class TtsTests(unittest.TestCase):
         result = tts.available_voices()
         self.assertIn({'name': 'Microsoft An - Vietnamese (Vietnam)', 'language': '42A'}, result['voices'])
 
+    def test_streaming_sentence_extractor(self):
+        sentences = []
+        extractor = tts.StreamingSentenceExtractor(sentences.append)
+        chunks = [
+            '{"type": "message", ',
+            '"content": "Xin chào bạn! ',
+            'Tôi là Jarvis trên Windows. ',
+            'Bạn cần tôi giúp gì?"}'
+        ]
+        for chunk in chunks:
+            extractor.feed(chunk)
+        extractor.finish()
+        self.assertEqual(len(sentences), 3)
+        self.assertIn('Xin chào bạn!', sentences[0])
+        self.assertIn('Tôi là Jarvis trên Windows.', sentences[1])
+        self.assertIn('Bạn cần tôi giúp gì?', sentences[2])
+
+    def test_streaming_speaker(self):
+        speaker = tts.StreamingSpeaker(timeout=5)
+        self.assertTrue(speaker.feed_sentence('Câu thứ nhất.'))
+        self.assertTrue(speaker.wait_done())
+        self.speaker.Speak.assert_called_with('Câu thứ nhất.', 17)
+
+
 
 class UiTests(unittest.TestCase):
     def test_import_manual_diagnostics_has_no_side_effects(self):

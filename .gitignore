@@ -1,12 +1,40 @@
+# Virtual environments
 .venv/
+.venv_vieneu/
+venv/
+
+# Python caches
 __pycache__/
 *.pyc
-.env
+*.pyo
+.pytest_cache/
 
+# Secrets & local environment
+.env
+config/.env
+*.env
+
+# Runtime logs, caches & local data
 logs/
 temp/
+cache/
+err.log
+out.log
+*.log
 memory/*.db
 memory/*.db-*
 memory/*.sqlite*
-.pytest_cache/
+config/installed_apps.json
+config/local_release.json
+
+# Generated audio & personal/QA artifacts
+*.mp3
+*.wav
 output/qa/
+output/*.docx
+output/*.json
+
+# Build & packaging outputs
+build/
+dist/
+release/

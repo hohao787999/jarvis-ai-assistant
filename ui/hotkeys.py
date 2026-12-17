@@ -21,16 +21,33 @@ class Hotkeys:
         message = wintypes.MSG()
         user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)
         registered = []
-        for ident, key, action in [(1, ord('J'), 'summon'), (2, ord('K'), 'stop')]:
-            if user32.RegisterHotKey(None, ident, 0x0001 | 0x0002 | 0x4000, key):
+        actions = {
+            1: 'summon',
+            2: 'stop',
+            3: 'screen',
+            4: 'read_selection',
+            5: 'read_selection',
+            6: 'translate_selection',
+            7: 'translate_selection',
+        }
+        for ident, mod, key, desc in [
+            (1, 0x0001 | 0x0002 | 0x4000, ord('J'), 'Ctrl+Alt+J'),
+            (2, 0x0001 | 0x0002 | 0x4000, ord('K'), 'Ctrl+Alt+K'),
+            (3, 0x0001 | 0x0002 | 0x4000, ord('S'), 'Ctrl+Alt+S'),
+            (4, 0x0001 | 0x0002 | 0x4000, ord('R'), 'Ctrl+Alt+R'),
+            (5, 0x4000, 0x78, 'F9'),
+            (6, 0x4000, 0x79, 'F10'),
+            (7, 0x0001 | 0x0002 | 0x4000, ord('T'), 'Ctrl+Alt+T'),
+        ]:
+            if user32.RegisterHotKey(None, ident, mod, key):
                 registered.append(ident)
             else:
-                self.emit({'kind': 'notice', 'text': f'Ctrl+Alt+{chr(key)} đang bị ứng dụng khác sử dụng. Bạn vẫn có thể dùng icon khay hệ thống.'})
+                self.emit({'kind': 'notice', 'text': f'{desc} đang bị ứng dụng khác sử dụng.'})
         self.ready.set()
         try:
             while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
                 if message.message == 0x0312:
-                    self.emit({'kind': 'summon' if message.wParam == 1 else 'stop'})
+                    self.emit({'kind': actions.get(message.wParam, 'summon')})
         finally:
             for ident in registered:
                 user32.UnregisterHotKey(None, ident)

@@ -3,13 +3,15 @@ import json
 import os
 from pathlib import Path
 
-SETTINGS_PATH = Path(__file__).resolve().parent.parent / 'config' / 'settings.json'
+from paths import SETTINGS_PATH, get_settings_path
+
 DEFAULT_DIRECTORIES = [str(Path.home() / name) for name in ('Desktop', 'Documents', 'Downloads')]
 EXCLUDED_DIRECTORIES = {'.git', '.venv', '__pycache__', 'node_modules'}
 
 
 def allowed_roots(defaults=None):
-    settings = json.loads(SETTINGS_PATH.read_text(encoding='utf-8'))
+    path = SETTINGS_PATH if Path(SETTINGS_PATH).exists() else get_settings_path()
+    settings = json.loads(Path(path).read_text(encoding='utf-8'))
     directories = settings.get('files', {}).get('allowed_directories', defaults if defaults is not None else DEFAULT_DIRECTORIES)
     if not isinstance(directories, list) or any(not isinstance(p, str) or not p.strip() for p in directories):
         raise ValueError('Danh sách thư mục được phép không hợp lệ.')

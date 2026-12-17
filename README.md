@@ -1,68 +1,188 @@
-# Jarvis trên Windows
+# Jarvis — Hybrid AI Desktop Assistant for Windows
 
-Trợ lý local nhận văn bản hoặc từng lượt giọng nói, gọi công cụ Python có kiểm tra tham số và quyền. Cấu hình model trong `config/settings.json`; Ollama dùng địa chỉ loopback `127.0.0.1:11434`.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/LLM-Gemini%20%2B%20Ollama-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Gemini + Ollama" />
+  <img src="https://img.shields.io/badge/Tools-70%20Registered-00C853?style=for-the-badge" alt="70 Tools" />
+  <img src="https://img.shields.io/badge/Tests-188%20Passing-brightgreen?style=for-the-badge" alt="188 Tests Passing" />
+  <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="MIT License" />
+</p>
 
-## Chạy
+**Jarvis** is a modular, security-first **Vietnamese/English AI Desktop Assistant** for Windows that combines cloud reasoning (**Google Gemini API**) with local offline fallback (**Ollama**), a **70-tool OS & productivity ecosystem**, an end-to-end **voice pipeline**, **isolated Playwright browser automation**, and a **PyWebView HTML5/CSS3 desktop dashboard** with 11 customizable themes.
 
-Từ thư mục dự án trong PowerShell:
+---
 
-```powershell
-.\.venv\Scripts\python.exe -X utf8 main.py
-.\.venv\Scripts\python.exe -X utf8 main.py --voice
-.\.venv\Scripts\python.exe -X utf8 manage_memory.py
+## Why This Project Stands Out
+
+- **Hybrid Cloud + Local LLM Architecture**: Streams responses via Google Gemini API with automatic fallback to local Ollama (`qwen3:4b-q4_K_M`, adaptive `think: "auto"` mode) so the assistant remains fast, resilient, and privacy-capable.
+- **Security-by-Design Tool Execution**: Centralized `TOOL_REGISTRY` (**70 tools**: `52 SAFE`, `18 CONFIRM`) with strict JSON schema validation, fail-closed `BLOCK` defaults, directory/host allowlists, and interactive human-in-the-loop confirmation to mitigate prompt injection and unintended system actions.
+- **Full-Stack Desktop Engineering**: Spans LLM orchestration, voice AI (VAD + Faster-Whisper + Edge-TTS / VieNeu / Windows SAPI OneCore), WinRT offline OCR, SQLite persistent memory & file indexing, Windows Named Pipe IPC for isolated Edge automation, MCP stdio client bridge, and Windows installer packaging (PyInstaller + Inno Setup).
+- **Verified by 188 Automated Tests**: 16 `unittest` suites covering tool validation, permission enforcement, prompt-injection defense, browser isolation, document parsing, OCR error handling, updater integrity, voice pipelines, and Web UI APIs.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    subgraph Interfaces["User Interfaces & Entry Points"]
+        UI["PyWebView Desktop Dashboard<br/>(11 Themes, Tray, Hotkeys)"]
+        CLI["CLI & Voice Terminal<br/>(main.py)"]
+        COMP["Companion Utilities<br/>(F9 Screen Reader / F10 Translator)"]
+    end
+
+    subgraph Voice["Voice Pipeline (voice/)"]
+        VAD["Adaptive VAD Mic Capture"]
+        STT["Faster-Whisper STT"]
+        WAKE["Offline Wake Word (System.Speech)"]
+        TTS["Multi-Engine TTS<br/>(Edge-TTS / VieNeu / Windows SAPI)"]
+    end
+
+    subgraph Core["Agent & Safety Core (brain/ & security/)"]
+        AGENT["Agent Orchestrator & Fast-Path Router"]
+        LLM["Hybrid LLM Client<br/>(Gemini API Streaming + Ollama Local)"]
+        VAL["Schema Validator & Permission Gate<br/>(SAFE / CONFIRM / BLOCK)"]
+        PROACTIVE["Proactive Butler Daemon<br/>(Morning Briefing, Reminders, Health)"]
+        MCP["MCP Client Bridge<br/>(JSON-RPC 2.0 stdio)"]
+    end
+
+    subgraph Execution["70 Registered Tools & Persistence"]
+        TOOLS["OS, Apps, Windows, Media, Clipboard,<br/>Weather, Web Search, Math, Git"]
+        DOCS["Scoped File Indexer, PDF/DOCX Reader<br/>& WinRT Offline OCR"]
+        BROWSER["Isolated Playwright + Edge<br/>(Named Pipe IPC + Host Allowlist)"]
+        DB["SQLite Persistence<br/>(Memory, Chat History, Audit Logs)"]
+    end
+
+    UI <--> AGENT
+    CLI <--> AGENT
+    Voice <--> AGENT
+    AGENT <--> LLM
+    AGENT --> VAL
+    VAL -->|"SAFE / User Confirmed"| TOOLS
+    VAL -->|"Scoped Path Check"| DOCS
+    VAL -->|"Host Allowlist + Confirm"| BROWSER
+    VAL <--> MCP
+    PROACTIVE --> UI
+    AGENT <--> DB
 ```
 
-Chế độ voice: nhấn Enter để bắt đầu ghi 5 giây. Microphone tắt trong lúc xử lý và đọc phản hồi. Nhập `text` để chuyển về văn bản; `exit` hoặc Ctrl+C để dừng. Ctrl+C hủy ở điểm Python xử lý được tín hiệu; không hoàn tác công cụ đã chạy, và thư viện native đang bận có thể phản hồi chậm.
+---
 
-TTS dùng Windows SAPI offline. Máy đã cài giọng An và cấu hình `voice.voice_name` là `Microsoft An - Vietnamese (Vietnam)`. Jarvis đọc thêm token OneCore để thấy giọng này; không sao chép hay sửa Registry. Có thể chọn tên giọng đã cài khác qua `voice.voice_name`. Nếu thiếu giọng trên máy khác, ứng dụng vẫn in văn bản và báo rõ lỗi TTS. Ứng dụng không tự cài hoặc tải giọng. Whisper có thể cần tải model lần đầu; chỉ khởi tạo khi người dùng bắt đầu lượt nói.
+## Core Capabilities
 
-## Quyền và bộ nhớ
+| Module | Key Features |
+|---|---|
+| **Hybrid LLM (`brain/llm.py`, `brain/agent.py`)** | Google Gemini API (streaming & multimodal) + local Ollama fallback, adaptive thinking (`auto`/`true`/`false`), compound request handling, and deterministic fast-paths for latency-critical commands. |
+| **Permissioned Tool Engine (`brain/tool_registry.py`)** | **70 registered tools** across system monitoring, app discovery/launch, window & media control, smart clipboard, reminders, file organization, weather, real-time web search, news, calculator, Git workflows, and DOCX/CSV report generation. |
+| **Voice Pipeline (`voice/`)** | Adaptive Voice Activity Detection (VAD), Faster-Whisper speech-to-text, multi-engine TTS (Microsoft Edge-TTS, local VieNeu neural TTS, Windows SAPI/OneCore offline voices), and cancellable turn-based streaming playback. |
+| **Isolated Browser Control (`tools/browser_tools.py`, `ui/browser_session.py`)** | Separate Edge profile managed via Playwright over a locked Windows Named Pipe (no exposed network port, no access to personal cookies/logins), strict host allowlist, paginated reading, and explicit confirmation before clicking/filling. |
+| **Document & Screen Intelligence (`tools/document_*.py`, `tools/screen_tools.py`)** | Scoped SQLite file indexer (up to 100k files), safe readers for TXT/MD/PDF/DOCX/JSON/CSV/LOG with size/timeout guards, WinRT offline OCR (`tools/ocr_helper.ps1`) for screenshots/scans, and non-agentic summarization. |
+| **Persistent Memory (`memory/`)** | SQLite stores for long-term user memories, chat history, app/project aliases, file metadata index, proactive event logs, and redacted tool audit logs. |
+| **Proactive Butler & MCP (`brain/proactive_engine.py`, `brain/mcp_client.py`)** | Background morning briefing (weather, reminders, system health), persistent reminder scheduler, and JSON-RPC 2.0 stdio MCP client bridge to attach external MCP servers under `CONFIRM` safety. |
+| **Companion Utilities (`jarvis_reader.pyw`, `jarvis_translator.pyw`)** | Standalone tray utilities: select text anywhere on Windows and press **F9** to read aloud (`Jarvis Reader`) or **F10** for an instant silent floating Vietnamese translation popup (`Jarvis Translator`). |
+| **Desktop UI & Packaging (`ui/`, `installer/`, `build_app.ps1`)** | PyWebView Edge WebView2 dashboard with 11 themes (Arc Reactor Cyan, Cyberpunk Nebula, Sakura, Titanium Dark, etc.), global hotkeys (`Ctrl+Alt+J` / `Ctrl+Alt+K`), system tray integration, PyInstaller + Inno Setup installer, and SHA-256 verified updater. |
 
-Registry duy nhất: `brain/tool_registry.py`. Mỗi công cụ có schema và quyền. SAFE được chạy; CONFIRM chỉ chạy khi giao diện hiển thị đúng tham số và người dùng nhập `YES`; quyền lạ và BLOCK luôn bị chặn. Model không thể gửi tham số tự cấp quyền.
+---
 
-Thêm/sửa alias và project qua `manage_memory.py` hoặc yêu cầu trong chat. Alias ứng dụng chỉ trỏ đến allowlist; alias project trỏ tới project đã lưu. Đường dẫn project phải tuyệt đối và tồn tại. Xóa project khỏi bộ nhớ không xóa thư mục. Thêm/sửa dùng tên cũ để cập nhật; không đổi tên bản ghi.
+## Security & Safety Model
 
-SQLite lưu ở `memory/memory.db`; khởi tạo bởi giao diện. Không commit database, log, ghi âm hoặc bản sao lưu. Nhật ký vận hành chỉ lưu loại sự kiện, trạng thái, độ dài yêu cầu; lịch sử tool che giá trị tham số. Dữ liệu log cũ không bị tự xóa. Xóa lịch sử sẽ tạo một bản ghi audit cho chính thao tác xóa.
+Jarvis treats LLM outputs, documents, and web pages strictly as **untrusted data**, never executable instructions:
 
-## Kiểm thử
+1. **Three-Tier Tool Permissions**: Every tool in `brain/tool_registry.py` is explicitly classified as `SAFE`, `CONFIRM`, or `BLOCK`. Unknown tools or unrecognized permission levels fail closed.
+2. **Non-Bypassable Human Confirmation**: `CONFIRM` tools (e.g., `git_commit`, `browser_click`, `browser_fill`, `organize_folder`, `close_application`, `create_docx_report`) display exact validated arguments in the UI and require explicit user approval; models cannot inject confirmation flags.
+3. **Strict Parameter Validation (`brain/tool_validator.py`)**: Rejects extra properties, invalid types (including `bool`-as-`int` coercion), and out-of-range values before execution.
+4. **Scoped Access Boundaries (`security/file_access.py`)**: Resolves symlinks/junctions, enforces directory allowlists for file reading, repository allowlists for Git commands, and host allowlists for browser automation.
+5. **Redacted Audit Logging**: Tool execution history masks sensitive argument values and never stores raw document contents or secrets.
+
+---
+
+## Project Structure
+
+```text
+.
+├── brain/                  # Agent orchestrator, Hybrid LLM client, tool registry/validator, MCP & proactive engine
+├── config/                 # settings.json and .env.example (secrets & local app indexes are gitignored)
+├── installer/              # Inno Setup script (Jarvis.iss) for Windows installer packaging
+├── memory/                 # SQLite database layer, chat history, file index, memory & alias services
+├── scripts/                # Packaging verification and Windows shortcut helper scripts
+├── security/               # Path canonicalization and file-access allowlist enforcement
+├── tests/                  # 16 automated unittest suites (188 tests)
+├── tools/                  # 70 tool implementations (OS, apps, browser, docs, OCR, Git, web, media, etc.)
+├── ui/                     # PyWebView dashboard (ui/web/), Tkinter fallback, hotkeys, tray, browser pipe, updater
+├── voice/                  # VAD microphone, Faster-Whisper STT, Edge-TTS / VieNeu / SAPI TTS, wake word
+├── desktop.py              # Primary desktop application entry point
+├── main.py                 # CLI & voice terminal entry point
+├── jarvis_reader.pyw       # Companion F9 selected-text TTS tray app
+├── jarvis_translator.pyw   # Companion F10 selected-text popup translator tray app
+├── paths.py                # Centralized dev & frozen (PyInstaller) path resolution
+├── build_app.ps1           # Automated PyInstaller + Inno Setup build pipeline
+└── requirements.txt        # Python dependencies
+```
+
+---
+
+## Quick Start (Windows 10 / 11)
+
+### 1. Clone & Set Up Virtual Environment
+
+```powershell
+git clone https://github.com/<your-username>/<your-repo-name>.git
+cd <your-repo-name>
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Configure API Key (Cloud Gemini) or Local Ollama
+
+- **Option A — Google Gemini (Recommended):**
+  Copy `config/.env.example` to `config/.env` and set your key from [Google AI Studio](https://aistudio.google.com/apikey):
+  ```env
+  GEMINI_API_KEY=your_gemini_api_key_here
+  ```
+- **Option B — 100% Local with Ollama:**
+  Install [Ollama](https://ollama.com/), pull the configured model (`ollama pull qwen3:4b-q4_K_M`), and set `"provider": "ollama"` in `config/settings.json`.
+
+### 3. Run Jarvis
+
+```powershell
+# Modern Desktop Dashboard (PyWebView + System Tray)
+.\.venv\Scripts\pythonw.exe desktop.py
+
+# CLI Text Mode
+.\.venv\Scripts\python.exe -X utf8 main.py
+
+# CLI Voice Mode
+.\.venv\Scripts\python.exe -X utf8 main.py --voice
+
+# Optional Companion Tray Apps
+.\.venv\Scripts\pythonw.exe jarvis_reader.pyw      # Press F9 on selected text to speak
+.\.venv\Scripts\pythonw.exe jarvis_translator.pyw  # Press F10 on selected text to translate
+```
+
+### 4. Run Automated Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -B -m unittest discover -s tests -v
 ```
 
-Các kiểm thử tự động dùng SQLite tạm, công cụ và mic/loa giả lập. Các file `test_*.py` ở thư mục gốc là chẩn đoán thủ công cũ; chỉ chạy riêng khi chủ động thử vì chúng có thể mở ứng dụng, ghi âm hoặc sửa dữ liệu mẫu. Import chúng không tự chạy tác vụ.
+Expected output: **188 tests passing** using isolated temporary SQLite databases and mocked OS/audio/browser boundaries (no live API key required).
 
-Giọng An đã phát thử thành công và được người dùng xác nhận nghe được. Mic đã thu được tín hiệu nhưng rất nhỏ; chất lượng nhận dạng Whisper và luồng nói trọn vẹn còn cần nghiệm thu. Giao diện M6 và giới hạn nghiệm thu được mô tả bên dưới.
+---
 
-## M6 giao diện desktop
+<details>
+<summary><strong>Tóm tắt bằng Tiếng Việt (Vietnamese Overview)</strong></summary>
 
-Nhấp đúp `Jarvis.vbs` trong thư mục dự án, hoặc chạy `.\.venv\Scripts\pythonw.exe desktop.py`. Cần Windows, môi trường Python đã cài requirements và Ollama cho chat. Mỗi lần chỉ chạy một cửa sổ desktop.
+**Jarvis** là trợ lý AI Desktop đa phương thức trên Windows với kiến trúc **Hybrid LLM** (Google Gemini API streaming kết hợp Ollama chạy nội bộ), sở hữu **70 công cụ** điều khiển hệ thống và hỗ trợ công việc (mở ứng dụng, tìm/đọc/tóm tắt PDF & DOCX, OCR màn hình WinRT offline, quản lý Git, tra cứu web thời gian thực, tự động hóa trình duyệt Playwright cô lập, nhắc việc chủ động).
 
-- Ctrl+Alt+J: hiện cửa sổ và icon Jarvis nổi do dự án tự thiết kế. Có thể kéo icon, bấm để mở cửa sổ, bấm chuột phải để dừng.
-- Ctrl+Alt+K, Escape trong cửa sổ, hoặc Dừng ngay: ngắt tiến trình xử lý, phát giọng và bộ nghe. Không hoàn tác thao tác đã thực hiện. Ứng dụng được công cụ mở trước đó vẫn giữ nguyên.
-- Nhập văn bản rồi Gửi; tắt Đọc phản hồi nếu chỉ muốn chữ. Công cụ CONFIRM hiển thị tham số và nút Xác nhận thao tác/Hủy; dừng làm vô hiệu xác nhận cũ.
-- Nói với Jarvis: thu 5 giây khi trạng thái hiện Đang nghe bạn. Bỏ Cho phép mic sẽ dừng lượt giọng đang chạy và tắt bộ nghe.
-- Bật gọi Jarvis bằng giọng nói: nghe offline qua Windows System.Speech, nhận Jarvis/Hey Jarvis rồi mở một lượt nói. Chờ trạng thái Đang nghe bạn trước khi ra lệnh. Bộ nghe tạm dừng khi xử lý hoặc phát giọng để tránh tự kích hoạt. Mặc định tắt mỗi lần mở app.
-- Tự chạy cùng Windows: mặc định tắt; chỉ thay đổi mục JarvisPersonalAssistant trong HKCU Run khi bạn chọn. Khi bật, lần đăng nhập sau mở ẩn ở khay, wake word vẫn tắt.
-- Nút Ẩn/đóng cửa sổ đưa ứng dụng về khay; Thoát kết thúc ứng dụng. Nếu phím tắt bị ứng dụng khác giữ, dùng icon khay hoặc nút trên cửa sổ.
+Hệ thống áp dụng cơ chế bảo mật **phân quyền 3 lớp (`SAFE` / `CONFIRM` / `BLOCK`)** kèm kiểm tra schema đầu vào và allowlist thư mục/tên miền để ngăn chặn prompt injection. Dự án đi kèm giao diện hiện đại **PyWebView (11 themes)**, pipeline giọng nói tiếng Việt (**Faster-Whisper + Edge-TTS / SAPI**), hai tiện ích khay hệ thống (**F9 Đọc chữ**, **F10 Dịch nhanh**), quy trình đóng gói bộ cài Windows (**PyInstaller + Inno Setup**) và **188 kiểm thử tự động đạt 100%**.
 
-Bộ nhận tên cần bộ nhận tiếng Anh Windows đã có trên máy này; câu lệnh tiếng Việt dùng Whisper và phản hồi dùng An. Chưa tải thêm mô hình wake word hoặc đăng ký dịch vụ. Mẫu Hey Jarvis tổng hợp nhận thành công; lượt mic thật tối đa 20 giây ngày 08/09 chưa nhận được tên gọi, đã tự tắt. Chưa coi gọi bằng giọng thật là đã nghiệm thu. Không lưu âm thanh của bộ nghe; tệp ghi câu lệnh nằm trong temp và được xóa sau lượt hoặc khi dừng bình thường qua giao diện.
+</details>
 
-## M5 tìm và đọc tài liệu
+---
 
-Trong chat có thể yêu cầu:
+## License
 
-- “Cập nhật chỉ mục file.”
-- “Tìm file kế hoạch.”
-- “Đọc tài liệu C:\\Users\\TEN_NGUOI_DUNG\\Documents\\ke_hoach.docx.”
-- “Tóm tắt tài liệu C:\\Users\\TEN_NGUOI_DUNG\\Documents\\ke_hoach.pdf.”
-
-Thay đường dẫn ví dụ bằng file thật trong phạm vi cho phép. Khi chỉ có tên file, tìm trước rồi cung cấp đường dẫn kết quả để đọc/tóm tắt. Mỗi lượt chat chỉ gọi một tool, chưa tự nối nhiều bước.
-
-Mặc định phạm vi là Desktop, Documents và Downloads của tài khoản đang chạy. Có thể đặt `files.allowed_directories` trong `config/settings.json` thành danh sách đường dẫn tuyệt đối; danh sách rỗng chặn toàn bộ truy cập file. Chỉ người vận hành sửa cấu hình này, model không có tool mở rộng phạm vi. Đường dẫn được chuẩn hóa, kiểm tra sau khi giải liên kết; loại `.git`, `.venv`, `__pycache__`, `node_modules` và bỏ qua symlink/junction khi quét.
-
-Chỉ mục `memory/file_index.db` chỉ lưu tên, đường dẫn, phần mở rộng, kích thước và thời điểm sửa. Cập nhật theo yêu cầu, tối đa 100.000 file hoặc 30 giây; nếu lỗi/quá giới hạn thì giữ bản cũ. File mới/đổi tên cần cập nhật lại. Khi chưa có chỉ mục phù hợp, tìm kiếm quét trong phạm vi được phép. Chưa bật quét nền hay quét file cá nhân tự động.
-
-Đọc TXT/MD UTF-8 hoặc UTF-16 có BOM, DOCX (nội dung chính gồm bảng), PDF có lớp chữ. File tối đa 10 MB, nội dung Word giải nén tối đa 20 MB, PDF tối đa 50 trang; trả tối đa 20.000 ký tự (mặc định 12.000). Bộ đọc có timeout 15 giây và chạy riêng. Chưa OCR, chưa đọc PDF có mật khẩu, chú thích/footnote/header Word hoặc file `.doc` cũ. Nếu chỉ đọc một phần, phản hồi có thông báo.
-
-Tóm tắt gửi tối đa 12.000 ký tự tới Ollama local. Tài liệu được coi là dữ liệu, không phải chỉ dẫn; lượt tóm tắt không được cấp tool và không thực thi output dạng tool call. Không lưu nội dung tài liệu trong chỉ mục hoặc audit.
+Released under the [MIT License](LICENSE).

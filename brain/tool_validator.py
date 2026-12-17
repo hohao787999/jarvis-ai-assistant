@@ -16,12 +16,18 @@ def validate_arguments(name, arguments, registry=None):
     for field, value in arguments.items():
         rule = props[field]
         kind = rule["type"]
+        if kind not in {"string", "integer", "boolean"}:
+            return False, f"Kiểu tham số {field} chưa được hỗ trợ."
+        if kind == "boolean" and type(value) is not bool:
+            return False, f"{field} phải là boolean."
         if kind == "string" and (not isinstance(value, str) or not value.strip()):
             return False, f"{field} phải là chuỗi không rỗng."
         if kind == "integer" and (type(value) is not int or not rule.get("minimum", value) <= value <= rule.get("maximum", value)):
             return False, f"{field} phải là số nguyên trong phạm vi cho phép."
         if "enum" in rule and value not in rule["enum"]:
             return False, f"{field} không thuộc danh sách cho phép."
+        if kind == "string" and not rule.get("minLength", 0) <= len(value) <= rule.get("maxLength", len(value)):
+            return False, f"Độ dài {field} không hợp lệ."
     return True, None
 
 def validate_tool_call(tool_call):

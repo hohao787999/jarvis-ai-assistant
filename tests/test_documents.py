@@ -174,6 +174,34 @@ class FileStageTests(unittest.TestCase):
         self.assertTrue(result['success'], result)
         self.assertEqual(result['summary'], 'Tóm tắt kế hoạch.')
 
+    def test_read_json_csv_log(self):
+        json_file = self.root / 'data.json'
+        json_file.write_text('{"name": "Jarvis", "version": 2}', encoding='utf-8')
+        res_json = document_tools.read_document(str(json_file))
+        self.assertTrue(res_json['success'])
+        self.assertIn('"name": "Jarvis"', res_json['text'])
+
+        csv_file = self.root / 'data.csv'
+        csv_file.write_text('col1,col2\nval1,val2', encoding='utf-8')
+        res_csv = document_tools.read_document(str(csv_file))
+        self.assertTrue(res_csv['success'])
+        self.assertIn('val1,val2', res_csv['text'])
+
+        log_file = self.root / 'app.log'
+        log_file.write_text('2026-09-08 INFO All systems normal', encoding='utf-8')
+        res_log = document_tools.read_document(str(log_file))
+        self.assertTrue(res_log['success'])
+        self.assertIn('All systems normal', res_log['text'])
+
+    def test_ocr_extract_image(self):
+        img_file = self.root / 'sample.png'
+        img_file.write_bytes(b'dummy_image_bytes')
+        with patch('tools.document_parser.run_ocr', return_value='DETECTED TEXT 123'):
+            res = document_parser.extract_document(img_file, roots=[self.root])
+            self.assertTrue(res['success'])
+            self.assertIn('DETECTED TEXT 123', res['text'])
+            self.assertTrue(res['ocr_used'])
+
 
 if __name__ == '__main__':
     unittest.main()

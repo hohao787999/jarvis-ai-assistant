@@ -2,17 +2,43 @@
     "assistant_name": "Jarvis",
     "language": "vi",
     "llm": {
-        "provider": "ollama",
+        "provider": "gemini",
+        "gemini_model": "gemini-3.5-flash-lite",
+        "fallback_provider": "ollama",
         "model": "qwen3:4b-q4_K_M",
-        "timeout_seconds": 120
+        "timeout_seconds": 30,
+        "keep_alive": "15m",
+        "think": "auto"
     },
     "logging": {
         "level": "INFO",
         "file": "logs/assistant.log"
     },
+    "browser": {
+        "enabled": true,
+        "allowed_hosts": [
+            "vi.wikipedia.org"
+        ],
+        "allow_interactions": true
+    },
+    "git": {
+        "allowed_repositories": [
+            "."
+        ]
+    },
     "voice": {
-        "record_seconds": 5,
+        "record_seconds": 8,
+        "vad_enabled": true,
+        "silence_limit": 0.85,
+        "tts_engine": "edge_tts",
         "voice_name": "Microsoft An - Vietnamese (Vietnam)",
-        "tts_timeout_seconds": 60
+        "wake_reply": "Dạ có tôi",
+        "tts_timeout_seconds": 60,
+        "tts_enabled": false,
+        "wake_enabled": false
+    },
+    "ui": {
+        "theme": "ironman",
+        "mode": "web"
     }
 }

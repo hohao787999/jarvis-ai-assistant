@@ -34,7 +34,12 @@ class VoicePipeline:
         try:
             with tempfile.TemporaryDirectory(prefix="voice_", dir=directory) as temp:
                 self.transition("Listening")
-                recording = self.record(duration=self.settings.get("record_seconds", 5), output_path=Path(temp) / "input.wav")
+                recording = self.record(
+                    duration=self.settings.get("record_seconds", 8),
+                    output_path=Path(temp) / "input.wav",
+                    vad_enabled=self.settings.get("vad_enabled", True),
+                    silence_limit=self.settings.get("silence_limit", 0.8)
+                )
                 if not recording.get("success"):
                     return recording
                 self.transition("Transcribing")
@@ -46,14 +51,51 @@ class VoicePipeline:
                     return {"success": False, "error": "Không nhận diện được câu nói; chưa thực hiện thao tác."}
                 print("Bạn:", text)
                 self.transition("Thinking / Executing")
-                result = self.agent(text, confirm=confirm)
+
+                # Chuẩn bị streaming speaker nếu khả dụng
+                streamer = None
+                extractor = None
+                enable_streaming = self.settings.get("streaming_tts", True)
+                try:
+                    from voice.text_to_speech import StreamingSpeaker, StreamingSentenceExtractor
+                    streamer = StreamingSpeaker(
+                        voice_name=self.settings.get("voice_name"),
+                        timeout=self.settings.get("tts_timeout_seconds", 60)
+                    )
+                    extractor = StreamingSentenceExtractor(streamer.feed_sentence)
+                except Exception:
+                    streamer = None
+                    extractor = None
+
+                stream_callback = extractor.feed if (enable_streaming and extractor) else None
+
+                try:
+                    result = self.agent(text, confirm=confirm, stream_callback=stream_callback)
+                except TypeError:
+                    # Nếu agent mock không nhận stream_callback trong bài test
+                    result = self.agent(text, confirm=confirm)
+
                 response = result.get("response", "Không có phản hồi.")
                 print("Jarvis:", response)
+
                 self.transition("Speaking")
-                speech = self.speaker(response, voice_name=self.settings.get("voice_name"), timeout=self.settings.get("tts_timeout_seconds", 60))
-                if not speech.get("success"):
-                    print("TTS:", speech.get("error"))
-                return {**result, "tts_success": speech.get("success", False)}
+
+                tts_success = True
+                if streamer and extractor and extractor.emitted_sentences:
+                    extractor.finish()
+                    wait_ok = streamer.wait_done()
+                    tts_success = wait_ok
+                else:
+                    speech = self.speaker(
+                        response,
+                        voice_name=self.settings.get("voice_name"),
+                        timeout=self.settings.get("tts_timeout_seconds", 60)
+                    )
+                    if not speech.get("success"):
+                        print("TTS:", speech.get("error"))
+                    tts_success = speech.get("success", False)
+
+                return {**result, "tts_success": tts_success}
         except Exception as exc:
             return {"success": False, "error": f"Lỗi giọng nói: {exc}"}
         finally:
